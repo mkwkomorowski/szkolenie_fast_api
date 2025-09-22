@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, status, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -22,6 +22,10 @@ def get_item_by_id(items_list, item_id):
     return next((item for item in items_list if item['id'] == item_id), None)
 
 
+def get_item_index_by_id(items_list, item_id):
+    return next((i for i, item in enumerate(items_list) if item['id'] == item_id), None)
+
+
 tasks_data = [
     {"id": 1, "description": "Learn FastAPI", "priority": 3, "is_completed": True},
     {"id": 2,"description": "Do exercises", "priority": 2, "is_completed": False}
@@ -36,7 +40,8 @@ users = [
 
 @app.get("/")
 def root():
-    return {"message": "Hello World!!!"}
+    return JSONResponse(status_code=status.HTTP_200_OK,
+                        content={"message": "Hello World"})
 
 
 @app.get("/tasks")
@@ -59,12 +64,25 @@ def get_task_by_id(task_id: int):
     if not target_task:
         message = {'error': f'Task with id {task_id} not found'}
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=message)
-    return{'result': target_task}
+    return JSONResponse(status_code=status.HTTP_200_OK,
+                        content={'result': target_task})
+
+
+@app.delete("/tasks/{task_id}")
+def delete_task_by_id(task_id: int):
+    target_index = get_item_index_by_id(tasks_data, task_id)
+    if target_index is None:
+        message = {'error': f'Task with id {task_id} not found'}
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail=message)
+    tasks_data.pop(target_index)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @app.get("/users")
 def get_users():
-    return {"result": users}
+    return JSONResponse(status_code=status.HTTP_200_OK,
+                        content={"result": users})
 
 
 @app.get("/users/{user_id}")
@@ -73,13 +91,15 @@ def get_user_by_id(user_id: int):
     if not target_user:
         message = {'error': f'User with id {user_id} not found'}
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=message)
-    return{'result': target_user}
+    return JSONResponse(status_code=status.HTTP_200_OK,
+                        content={'result': target_user})
 
 
-@app.post("/users")
+@app.post("/users", status_code=status.HTTP_201_CREATED)
 def create_user(body: UserBody):
     new_user: dict = body.model_dump()
     new_user_id: int = max(user['id'] for user in users) + 1
     new_user['id'] = new_user_id
     users.append(new_user)
     return {'message': 'User created!', 'details': new_user}
+
