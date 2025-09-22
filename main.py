@@ -103,3 +103,14 @@ def create_user(body: UserBody):
     users.append(new_user)
     return {'message': 'User created!', 'details': new_user}
 
+
+@app.delete("/users/{user_id}")
+def delete_user_by_id(user_id: int):
+    target_index = get_item_index_by_id(users, user_id)
+    if target_index is None:
+        message = {'error': f'User with id {user_id} not found'}
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail=message)
+    users.pop(target_index)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
