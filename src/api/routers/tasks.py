@@ -11,15 +11,15 @@ tasks_data = [
 ]
 
 
-router = APIRouter()
+router = APIRouter(prefix='/tasks')
 
 
-@router.get("/tasks")
+@router.get("", tags=["tasks"], description="Get all tasks")
 def get_tasks():
     return JSONResponse(status_code=status.HTTP_200_OK,
                         content={"result": tasks_data})
 
-@router.post("/tasks", status_code=status.HTTP_201_CREATED)
+@router.post("", tags=["tasks"], status_code=status.HTTP_201_CREATED)
 def create_task(body: TaskBody):
     new_task: dict = body.model_dump()
     new_task_id: int = max(task['id'] for task in tasks_data) + 1
@@ -28,7 +28,7 @@ def create_task(body: TaskBody):
     return {'message': 'Task created!', 'details': new_task}
 
 
-@router.get("/tasks/{task_id}")
+@router.get("/{task_id}", tags=["tasks"],)
 def get_task_by_id(task_id: int):
     target_task = get_item_by_id(tasks_data, task_id)
     if not target_task:
@@ -38,7 +38,7 @@ def get_task_by_id(task_id: int):
                         content={'result': target_task})
 
 
-@router.put("/tasks/{task_id}")
+@router.put("/{task_id}", tags=["tasks"],)
 def update_task(task_id: int, body: TaskBody):
     target_index = get_item_index_by_id(tasks_data, task_id)
 
@@ -56,7 +56,7 @@ def update_task(task_id: int, body: TaskBody):
     return JSONResponse(status_code=status.HTTP_200_OK, content=message)
 
 
-@router.delete("/tasks/{task_id}")
+@router.delete("/{task_id}", tags=["tasks"],)
 def delete_task_by_id(task_id: int):
     target_index = get_item_index_by_id(tasks_data, task_id)
     if target_index is None:

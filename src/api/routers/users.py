@@ -14,13 +14,13 @@ users = [
 
 router = APIRouter()
 
-@router.get("/users")
+@router.get("/users", tags=["users"])
 def get_users():
     return JSONResponse(status_code=status.HTTP_200_OK,
                         content={"result": users})
 
 
-@router.get("/users/{user_id}")
+@router.get("/users/{user_id}", tags=["users"])
 def get_user_by_id(user_id: int):
     target_user = get_item_by_id(users, user_id)
     if not target_user:
@@ -30,7 +30,7 @@ def get_user_by_id(user_id: int):
                         content={'result': target_user})
 
 
-@router.post("/users", status_code=status.HTTP_201_CREATED)
+@router.post("/users", tags=["users"], status_code=status.HTTP_201_CREATED)
 def create_user(body: UserBody):
     new_user: dict = body.model_dump()
     new_user_id: int = max(user['id'] for user in users) + 1
@@ -39,7 +39,7 @@ def create_user(body: UserBody):
     return {'message': 'User created!', 'details': new_user}
 
 
-@router.delete("/users/{user_id}")
+@router.delete("/users/{user_id}", tags=["users"])
 def delete_user_by_id(user_id: int):
     target_index = get_item_index_by_id(users, user_id)
     if target_index is None:
@@ -49,7 +49,7 @@ def delete_user_by_id(user_id: int):
     users.pop(target_index)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
-@router.put("/users/{user_id}")
+@router.put("/users/{user_id}", tags=["users"])
 def update_user(user_id: int, body: UserBody):
     target_index = get_item_index_by_id(users, user_id)
 
