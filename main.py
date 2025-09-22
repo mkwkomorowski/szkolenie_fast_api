@@ -26,10 +26,13 @@ tasks_data = [
     {"id": 2,"description": "Do exercises", "priority": 2, "is_completed": False}
 ]
 
+
 users = [
     {"id": 1, 'username': 'Marcin', 'password': 'blablabla', 'is_admin': True},
     {"id": 2,'username': 'Michal', 'password': 'blablabal2', 'is_admin': False},
 ]
+
+
 @app.get("/")
 def root():
     return {"message": "Hello World!!!"}
@@ -38,8 +41,6 @@ def root():
 @app.get("/tasks")
 def get_tasks():
     return {"result": tasks_data}
-
-
 
 
 @app.post("/tasks")
@@ -66,6 +67,7 @@ def get_users():
 def get_user_by_id(user_id: int):
     target_user = get_item_by_id(users, user_id)
     return{'result': target_user}
+
 
 @app.post("/users")
 def create_user(body: UserBody):
