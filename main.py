@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel
 
 
@@ -55,6 +55,9 @@ def create_task(body: TaskBody):
 @app.get("/tasks/{task_id}")
 def get_task_by_id(task_id: int):
     target_task = get_item_by_id(tasks_data, task_id)
+    if not target_task:
+        message = {'error': f'Task with id {task_id} not found'}
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=message)
     return{'result': target_task}
 
 
@@ -66,6 +69,9 @@ def get_users():
 @app.get("/users/{user_id}")
 def get_user_by_id(user_id: int):
     target_user = get_item_by_id(users, user_id)
+    if not target_user:
+        message = {'error': f'User with id {user_id} not found'}
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=message)
     return{'result': target_user}
 
 
