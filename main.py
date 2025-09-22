@@ -68,6 +68,24 @@ def get_task_by_id(task_id: int):
                         content={'result': target_task})
 
 
+@app.put("/tasks/{task_id}")
+def update_task(task_id: int, body: TaskBody):
+    target_index = get_item_index_by_id(tasks_data, task_id)
+
+    if target_index is None:
+        message = {'error': f'Task with id {task_id} does not exist'}
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail=message)
+
+    updated_task = body.model_dump()
+    updated_task['id'] = task_id
+    tasks_data[target_index] = updated_task
+
+    message = {'message': f'Task with {task_id} updated!',
+               'new_value': updated_task}
+    return JSONResponse(status_code=status.HTTP_200_OK, content=message)
+
+
 @app.delete("/tasks/{task_id}")
 def delete_task_by_id(task_id: int):
     target_index = get_item_index_by_id(tasks_data, task_id)
@@ -114,3 +132,19 @@ def delete_user_by_id(user_id: int):
     users.pop(target_index)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
+@app.put("/users/{user_id}")
+def update_user(user_id: int, body: UserBody):
+    target_index = get_item_index_by_id(users, user_id)
+
+    if target_index is None:
+        message = {'error': f'User with id {user_id} does not exist'}
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail=message)
+
+    updated_user = body.model_dump()
+    updated_user['id'] = user_id
+    users[target_index] = updated_user
+
+    message = {'message': f'User with {user_id} updated!',
+               'new_value': updated_user}
+    return JSONResponse(status_code=status.HTTP_200_OK, content=message)
