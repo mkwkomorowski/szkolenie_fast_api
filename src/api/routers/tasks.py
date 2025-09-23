@@ -1,11 +1,15 @@
-from fastapi import APIRouter, HTTPException, status, Response
+from fastapi import APIRouter, HTTPException, status, Response, Depends
 from fastapi.responses import JSONResponse
+from sqlalchemy.orm import Session
+from sqlalchemy import select
 
 from api.models import (TaskBody, TaskResponse, GetAllTasksResponse, PostTaskResponse,
                         GetSingleTaskResponse, PutTaskResponse)
 from api.utils import get_item_by_id, get_item_index_by_id
 
 from db.utils import connect_to_db
+from db.orm import get_session
+from db.models import Task
 
 
 
@@ -18,44 +22,44 @@ router = APIRouter(prefix="/tasks")
 
 
 @router.get("", tags=["tasks"], description="Get all tasks", response_model=GetAllTasksResponse)
-def get_tasks():
-    conn, cursor = connect_to_db()
-    cursor.execute("SELECT * FROM tasks")
-    tasks_data = cursor.fetchall()
-    cursor.close()
-    conn.close()
-
+def get_tasks(session: Session = Depends(get_session)):
+    with session:
+        stmt = select(Task)
+        tasks_data = session.scalars(stmt).all()
 
     response_tasks_data = [
-        TaskResponse(task_id=task["id"],
-                     description=task["description"],
-                     priority=task["priority"],
-                     is_completed=task["is_completed"])
+        TaskResponse(task_id=task.id_number,
+                     description=task.description,
+                     priority=task.priority,
+                     is_completed=task.is_completed)
         for task in tasks_data
     ]
-
     return {"result": response_tasks_data}
 
 
 @router.get("/{task_id}", tags=["tasks"], response_model=GetSingleTaskResponse)
-def get_task_by_id(task_id: int):
-    target_task = get_item_by_id(tasks_data, task_id)
-    if not target_task:
+def get_task_by_id(task_id: int, session: Session = Depends(get_session)):
+    with session:
+        stmt = select(Task).where(Task.id_number == task_id)
+        tasks_data = session.scalars(stmt).first()
+
+    if not tasks_data:
         message = {"error": f"Task with id {task_id} not found"}
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=message)
 
-    response_target_task = TaskResponse(
-        task_id=target_task["id"],
-        description=target_task["description"],
-        priority=target_task["priority"],
-        is_completed=target_task["is_completed"]
+    tasks_data_response = TaskResponse(
+        task_id=tasks_data.id_number,
+        description=tasks_data.description,
+        priority=tasks_data.priority,
+        is_completed=tasks_data.is_completed
     )
-    return {"result": response_target_task}
+    return {"result": tasks_data_response}
 
 
 @router.post("", tags=["tasks"], status_code=status.HTTP_201_CREATED,
              response_model=PostTaskResponse)
-def create_task(body: TaskBody):
+def create_task(body: TaskBody, session: Session = Depends(get_session)):
+
     conn, cursor = connect_to_db()
     insert_query_template = f"""INSERT INTO tasks(description, priority, is_completed)
                                 VALUES (%s, %s, %s) RETURNING *"""
