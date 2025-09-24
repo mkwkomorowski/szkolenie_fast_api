@@ -11,6 +11,9 @@ from fastapi import Query
 
 from db.orm import get_session
 from db.models import User
+from api.utils import hash_password_in_body
+from api.models import TokenData
+from api import oauth2
 
 users_data = [
     {"id": 1, "username": "Andrzej", "password": "qwerty123", "is_admin": True},
@@ -21,9 +24,12 @@ router = APIRouter()
 
 
 @router.get("/users")
-def get_users(session: Session = Depends(get_session), is_admin: bool | None = None,
+def get_users(session: Session = Depends(get_session),
+              is_admin: bool | None = None,
               min_password_length: int | None = None,
-              sort_by_username: Literal["asc", "desc"]  = Query(None, alias="sortByUsername")):
+              sort_by_username: Literal["asc", "desc"]  = Query(None, alias="sortByUsername"),
+              _: TokenData = Depends(oauth2.get_current_user_is_admin)
+              ):
     with session:
         users_query = select(User)
 
@@ -78,6 +84,7 @@ def get_user_by_id(user_id: int, session: Session = Depends(get_session)):
 
 @router.post("/users", status_code=status.HTTP_201_CREATED)
 def create_user(body: UserBody, session: Session = Depends(get_session)):
+    body = hash_password_in_body(body)
     new_user = User(**body.model_dump())
     with session:
         session.add(new_user)
@@ -120,6 +127,7 @@ def update_user(user_id:int, body: UserBody, session: Session = Depends(get_sess
                                 detail=message)
         else:
             updated_user = target_user
+            body = hash_password_in_body(body)
             for field, value in body.model_dump().items():
                 setattr(updated_user, field, value)
             session.commit()

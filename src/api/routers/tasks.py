@@ -1,7 +1,7 @@
-from fastapi import APIRouter, HTTPException, status, Response, Depends
+from fastapi import APIRouter, HTTPException, status, Response, Depends, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
-from sqlalchemy import select
+from sqlalchemy import select,func, asc, desc
 
 from api.models import (TaskBody, TaskResponse, GetAllTasksResponse, PostTaskResponse,
                         GetSingleTaskResponse, PutTaskResponse)
@@ -10,6 +10,10 @@ from api.utils import get_item_by_id, get_item_index_by_id
 from db.utils import connect_to_db
 from db.orm import get_session
 from db.models import Task
+from typing import Literal
+from api.models import TokenData
+from api import oauth2
+
 
 
 
@@ -22,10 +26,30 @@ router = APIRouter(prefix="/tasks")
 
 
 @router.get("", tags=["tasks"], description="Get all tasks", response_model=GetAllTasksResponse)
-def get_tasks(session: Session = Depends(get_session)):
+def get_tasks(session: Session = Depends(get_session),
+              is_completed: bool | None = None,
+              min_priority: int = 1,
+              max_priority: int | None = None,
+              sort_by_description: Literal["asc", "desc"]  = Query(None, alias="sortByDescription")
+              ):
     with session:
-        stmt = select(Task)
-        tasks_data = session.scalars(stmt).all()
+        tasks_query = select(Task)
+
+        if is_completed is not None:
+            tasks_query = tasks_query.where(Task.is_completed == is_completed)
+        if min_priority is not None:
+            tasks_query = tasks_query.where(Task.priority >= min_priority)
+        if max_priority is not None:
+            tasks_query = tasks_query.where(Task.priority <= max_priority)
+        if sort_by_description is not None:
+            if sort_by_description == "desc":
+                sort_func = desc
+            elif sort_by_description == "asc":
+                sort_func = asc
+
+            tasks_query = tasks_query.order_by(sort_func(Task.description))
+
+        tasks_data = session.scalars(tasks_query).all()
 
     response_tasks_data = [
         TaskResponse(task_id=task.id_number,
@@ -59,19 +83,21 @@ def get_task_by_id(task_id: int, session: Session = Depends(get_session)):
 
 
 @router.post('', status_code=status.HTTP_201_CREATED, tags=["tasks"], description="Create new task")
-def create_task(body: TaskBody, session: Session = Depends(get_session)):
+def create_task(body: TaskBody, session: Session = Depends(get_session),
+                user_data: TokenData = Depends(oauth2.get_current_user)):
     new_task = Task(**body.model_dump())
     with session:
         session.add(new_task)
         session.commit()
         session.refresh(new_task)
 
-    msg = {'message': 'New task added', 'details': new_task}
+    msg = {'message': f'New task added by user: {user_data.user_id}', 'details': new_task}
     return msg
 
 
 @router.delete('/{task_id}', tags=["tasks"], description="Delete task by ID")
-def delete_task_by_id(task_id: int, session: Session = Depends(get_session)):
+def delete_task_by_id(task_id: int, session: Session = Depends(get_session),
+                      _: TokenData = Depends(oauth2.get_current_user)):
     with session:
         stmt = select(Task).where(Task.id_number == task_id)
         target_task = session.scalars(stmt).first()
@@ -93,7 +119,7 @@ def update_task(task_id: int, body: TaskBody, session: Session = Depends(get_ses
         target_task = session.scalars(stmt).first()
 
         if not target_task:
-            message = {'error': f'User with id: {task_id} NOT FOUND'}
+            message = {'error': f'Task with id: {task_id} NOT FOUND'}
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=message)
         else:
             update_task = target_task
@@ -109,6 +135,6 @@ def update_task(task_id: int, body: TaskBody, session: Session = Depends(get_ses
         }
 
         message = {
-            "message": f"User with id: {task_id} updated",
+            "message": f"Task with id: {task_id} updated",
             "new_value": response_update_task, }
         return message
